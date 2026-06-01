@@ -1,0 +1,57 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ]
+    }
+  ],
+  "emulators": {
+    "functions": {
+      "port": 5001
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "gouni-app-e58f5",
+          "appId": "1:268403553825:android:7bd4dfe43dca2462779560",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "gouni-app-e58f5",
+          "configurations": {
+            "android": "1:268403553825:android:7bd4dfe43dca2462779560",
+            "ios": "1:268403553825:ios:7abcc150acb9706e779560",
+            "macos": "1:268403553825:ios:7abcc150acb9706e779560",
+            "web": "1:268403553825:web:89e24dbc5f718424779560",
+            "windows": "1:268403553825:web:dc040565c82bb2a4779560"
+          }
+        }
+      }
+    }
+  }
+}

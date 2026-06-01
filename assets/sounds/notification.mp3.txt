@@ -1,0 +1,14 @@
+This is a placeholder for the notification sound file.
+
+To add the actual sound:
+1. Download or create an MP3 file (notification.mp3)
+2. Place it in the assets/sounds/ directory
+3. The file should be around 1-2 seconds long
+
+Example sources for notification sounds:
+- https://www.zapsplat.com/ (Free)
+- https://freesound.org/ (Creative Commons)
+- https://www.soundly.com/ (Premium)
+
+Once you replace this file with an actual MP3, the notification system will work automatically.
+The audioplayers package will handle playback on Android, iOS, and Web.

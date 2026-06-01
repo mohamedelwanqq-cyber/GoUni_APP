@@ -1,0 +1,45 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(studentId) {
+      return isSignedIn() && request.auth.uid == studentId;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    match /documents/{studentId}/{documentId}/{fileName} {
+      allow read: if isOwner(studentId) || isAdmin();
+      allow write: if isOwner(studentId)
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+
+    match /receipts/{studentId}/{paymentId}/{fileName} {
+      allow read: if isOwner(studentId) || isAdmin();
+      allow write: if isOwner(studentId)
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+
+    match /universities/{uniId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && isAdmin()
+        && request.resource.size < 8 * 1024 * 1024;
+    }
+
+    match /profiles/{userId}/{fileName} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isOwner(userId)
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/jpeg|image/png|image/webp');
+    }
+  }
+}

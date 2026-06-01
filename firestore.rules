@@ -1,0 +1,425 @@
+rules_version = '2';
+
+service cloud.firestore {
+
+  match /databases/{database}/documents {
+
+
+
+    function isSignedIn() {
+
+      return request.auth != null;
+
+    }
+
+
+
+    function userDoc() {
+
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+
+    }
+
+
+
+    function isAdmin() {
+
+      return isSignedIn()
+
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+
+        && userDoc().data.role == 'admin';
+
+    }
+
+
+
+    function isSuperAdmin() {
+
+      return isAdmin()
+
+        && userDoc().data.get('adminRole', 'super') != 'staff';
+
+    }
+
+
+
+    function isOwner(userId) {
+
+      return isSignedIn() && request.auth.uid == userId;
+
+    }
+
+
+
+    function ownsStudentResource() {
+
+      return resource.data.studentId == request.auth.uid
+
+        && request.resource.data.studentId == request.auth.uid;
+
+    }
+
+
+
+    function changedOnly(keys) {
+
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+
+    }
+
+
+
+    match /users/{userId} {
+
+      allow read: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+      allow create: if (isSignedIn() && isOwner(userId))
+
+        || (isSuperAdmin() && request.resource.data.role == 'admin');
+
+      allow update: if isSuperAdmin()
+
+        || (isOwner(userId)
+
+            && request.resource.data.role == resource.data.role
+
+            && request.resource.data.get('adminRole', '') == resource.data.get('adminRole', ''))
+
+        || (isAdmin()
+
+            && resource.data.role != 'admin'
+
+            && request.resource.data.role == resource.data.role);
+
+      allow delete: if isSuperAdmin();
+
+    }
+
+
+
+    match /phone_registry/{phoneId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (!resource.exists || resource.data.userId == request.auth.uid));
+
+      allow create: if isSignedIn()
+
+        && request.resource.data.userId == request.auth.uid;
+
+      allow update: if isSignedIn()
+
+        && resource.data.userId == request.auth.uid
+
+        && request.resource.data.userId == request.auth.uid;
+
+      allow delete: if isAdmin();
+
+    }
+
+
+
+    match /email_registry/{emailId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (!resource.exists || resource.data.userId == request.auth.uid));
+
+      allow create: if isSignedIn()
+
+        && request.resource.data.userId == request.auth.uid;
+
+      allow update: if isSignedIn()
+
+        && resource.data.userId == request.auth.uid
+
+        && request.resource.data.userId == request.auth.uid;
+
+      allow delete: if isAdmin();
+
+    }
+
+
+
+    match /national_id_registry/{nationalId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (!resource.exists || resource.data.userId == request.auth.uid));
+
+      allow create: if isSignedIn()
+
+        && request.resource.data.userId == request.auth.uid;
+
+      allow update: if isSignedIn()
+
+        && resource.data.userId == request.auth.uid
+
+        && request.resource.data.userId == request.auth.uid;
+
+      allow delete: if isAdmin();
+
+    }
+
+
+
+    match /applications/{appId} {
+
+      allow read: if (isSignedIn() && resource.data.studentId == request.auth.uid) || isAdmin();
+
+      allow create: if isSuperAdmin()
+
+        || (isSignedIn()
+
+            && request.resource.data.studentId == request.auth.uid);
+
+      allow update: if isAdmin()
+
+        || (ownsStudentResource() && changedOnly(['completion']));
+
+      allow delete: if isSuperAdmin();
+
+    }
+
+
+
+    match /documents/{docId} {
+
+      allow read: if (isSignedIn() && resource.data.studentId == request.auth.uid) || isAdmin();
+
+      allow create: if isAdmin()
+
+        || (isSignedIn()
+
+            && request.resource.data.studentId == request.auth.uid
+
+            && request.resource.data.get('status', 'missing') in ['missing', 'uploaded']);
+
+      allow update: if isAdmin()
+
+        || (ownsStudentResource()
+
+            && changedOnly(['fileUrl', 'cloudinaryPublicId', 'status', 'uploadedAt', 'applicationId'])
+
+            && request.resource.data.status in ['missing', 'uploaded']);
+
+      allow delete: if isAdmin();
+
+    }
+
+
+
+    match /payments/{paymentId} {
+
+      allow read: if (isSignedIn() && resource.data.studentId == request.auth.uid) || isAdmin();
+
+      allow create: if isAdmin()
+
+        || (isSignedIn()
+
+            && request.resource.data.studentId == request.auth.uid);
+
+      allow update: if isAdmin()
+
+        || (ownsStudentResource()
+
+            && request.resource.data.status != 'paid'
+
+            && changedOnly([
+
+              'paymentMethod',
+
+              'paymentReference',
+
+              'paymentNote',
+
+              'receiptUrl',
+
+              'receiptCloudinaryId',
+
+              'submittedAt',
+
+              'status',
+
+            ])
+
+            && request.resource.data.status in ['pending', 'pending_verification', 'unpaid', 'rejected']);
+
+      allow delete: if isAdmin();
+
+    }
+
+
+
+    match /universities/{uniId} {
+
+      allow read: if true;
+
+      allow write: if isSuperAdmin();
+
+    }
+
+
+
+    match /chats/{messageId} {
+
+      allow read: if isSignedIn()
+
+        && (resource.data.threadId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+
+        && (
+
+          (request.resource.data.threadId == request.auth.uid
+
+            && request.resource.data.senderId == request.auth.uid)
+
+          || (isAdmin() && request.resource.data.senderType == 'admin')
+
+        );
+
+      allow update, delete: if isAdmin();
+
+    }
+
+
+
+    match /threads/{threadId} {
+
+      allow read: if isSignedIn() && (isOwner(threadId) || isAdmin());
+
+      allow write: if isAdmin() || isOwner(threadId);
+
+    }
+
+
+
+    match /urgent_requests/{requestId} {
+
+      allow read: if isAdmin()
+
+        || (isSignedIn() && resource.data.studentId == request.auth.uid);
+
+      allow create: if isSignedIn()
+
+        && request.resource.data.studentId == request.auth.uid;
+
+      allow update, delete: if isAdmin();
+
+    }
+
+
+
+    match /reviews/{reviewId} {
+
+      allow read: if isAdmin()
+
+        || (isSignedIn() && resource.data.studentId == request.auth.uid);
+
+      allow create: if isSignedIn()
+
+        && request.resource.data.studentId == request.auth.uid;
+
+      allow update, delete: if isAdmin();
+
+    }
+
+
+
+    match /application_requests/{requestId} {
+
+      allow read: if isAdmin()
+
+        || (isSignedIn() && resource.data.studentId == request.auth.uid);
+
+      allow create: if isSignedIn()
+
+        && request.resource.data.studentId == request.auth.uid;
+
+      allow update, delete: if isAdmin();
+
+    }
+
+
+
+    match /announcements/{id} {
+
+      allow read: if isSignedIn();
+
+      allow write: if isAdmin();
+
+    }
+
+
+
+    match /events/{id} {
+
+      allow read: if isSignedIn();
+
+      allow write: if isAdmin();
+
+    }
+
+
+
+    match /faq_items/{id} {
+
+      allow read: if isSignedIn();
+
+      allow write: if isAdmin();
+
+    }
+
+
+
+    match /user_notifications/{id} {
+
+      allow read: if isSignedIn()
+
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if isAdmin()
+
+        || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+
+      allow update: if isSignedIn()
+
+        && resource.data.userId == request.auth.uid;
+
+      allow delete: if isAdmin();
+
+    }
+
+
+
+    match /app_packages/{packageId} {
+
+      allow read: if true;
+
+      allow write: if isSuperAdmin();
+
+    }
+
+
+
+    match /otp_sessions/{phoneId} {
+
+      allow read, write: if false;
+
+    }
+
+    match /email_otp_sessions/{emailId} {
+
+      allow read, write: if false;
+
+    }
+
+
+
+    match /rate_limits/{limitId} {
+
+      allow read, write: if false;
+
+    }
+
+  }
+
+}
+
+
